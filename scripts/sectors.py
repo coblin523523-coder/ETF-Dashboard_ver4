@@ -110,7 +110,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "TESLA", "UBTECH", "SERVE ROBOTICS", "INTUITIVE SURGICAL", "AEROVIRONMENT",
         "ONDAS", "로보티즈", "레인보우로보틱스", "에스피지", "하이젠알앤엠", "스피어",
         "현대모비스", "현대차", "ROPER", "DEERE", "HORIZON ROBOTICS", "FANUC",
-        "한라캐스트", "HALLACAST",
+        "한라캐스트", "HALLACAST", "삼현", "현대무벡스",
         "YASKAWA", "KUKA", "SYMBOTIC", "ROCKWELL AUTOMATION",
     )),
     ("우주·방산", (

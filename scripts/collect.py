@@ -39,6 +39,17 @@ def business_days_back(end: str, count: int) -> list[str]:
     return days
 
 
+def business_days_between(start: str, end: str) -> int:
+    """start 다음 날부터 end 까지의 평일 수. 지연 영업일 계산용."""
+    cur, stop = datetime.strptime(start, "%Y%m%d"), datetime.strptime(end, "%Y%m%d")
+    n = 0
+    while cur < stop:
+        cur += timedelta(days=1)
+        if cur.weekday() < 5:
+            n += 1
+    return n
+
+
 def latest_saved(ticker: str) -> tuple[str, pd.DataFrame] | None:
     d = DATA_DIR / ticker
     files = sorted(d.glob("*.csv")) if d.exists() else []
@@ -116,6 +127,15 @@ def collect_etf(etf: dict, dates: list[str], force: bool) -> int:
             print(f"   (동일 오류 {n}회 반복) {key}")
     if saved == 0:
         print("   신규 저장 없음 (이미 있거나 데이터 미제공)")
+
+    # 저장분이 기준일보다 몇 영업일 뒤처져 있는지 남긴다.
+    # 조용히 실패하면 대시보드가 묵은 날짜를 최신인 양 보여주므로 로그에 드러낸다.
+    last = latest_saved(ticker)
+    if last:
+        lag = business_days_between(last[0], dates[0])
+        if lag > 0:
+            print(f"   ⚠️ 최신 저장 기준일 {last[0]} — 요청 기준일 {dates[0]} 대비 "
+                  f"{lag}영업일 뒤 (사이트 응답 확인 필요)")
     return saved
 
 

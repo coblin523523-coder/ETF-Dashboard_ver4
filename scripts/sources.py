@@ -356,6 +356,26 @@ SAMSUNG_API = "https://www.samsungactive.co.kr/api/v1/product/etf/{fid}.do"
 SAMSUNG_XLS = "https://www.samsungactive.co.kr/excel_pdf.do"
 
 
+def _block_note(resp) -> str:
+    """응답이 Cloudflare 차단 페이지인지 판별해 짧은 사유를 돌려준다.
+
+    삼성액티브는 2026-11-20 무렵부터 Cloudflare 로 해외·데이터센터 IP 를 막고 있다.
+    차단 페이지는 200 이 아닌 403 + HTML 로 오는데, 예전 코드는 이를 조용히
+    넘기고 JSON 경로로 내려가 JSONDecodeError 만 남겼다. 그 오해를 없애려고
+    상태코드와 함께 이 문구를 찍는다.
+    """
+    if resp is None:
+        return "응답 없음"
+    status = getattr(resp, "status_code", "?")
+    head = (getattr(resp, "text", "") or "")[:400]
+    if "cloudflare" in head.lower() or "you have been blocked" in head.lower():
+        return (f"HTTP {status} · Cloudflare 차단(해외/데이터센터 IP) "
+                f"— 한국 IP 에서 받은 엑셀을 scripts/import_koact_excel.py 로 넣으세요")
+    if status != 200:
+        return f"HTTP {status}"
+    return ""
+
+
 def fetch_samsung(params: dict, date: str) -> pd.DataFrame:
     """KoAct. 엑셀이 날짜 파라미터를 받으므로 과거·오늘 모두 엑셀로 받는다.
 
@@ -366,18 +386,35 @@ def fetch_samsung(params: dict, date: str) -> pd.DataFrame:
     s = _session()
     s.headers["Referer"] = f"https://www.samsungactive.co.kr/etf/view.do?id={fid}"
 
+    xls_note = ""
     try:
         r = s.get(SAMSUNG_XLS, params={"fId": fid, "gijunYMD": date}, timeout=TIMEOUT)
         if r.status_code == 200 and r.content:
             df = _from_tabular(r.content, f"KoAct {date} 엑셀")
             if not df.empty:
                 return df
+            xls_note = "엑셀 응답에 구성종목 표가 없음"
+        else:
+            xls_note = _block_note(r)
+            print(f"    [!] KoAct {date} 엑셀 {xls_note}")
     except Exception as exc:
-        print(f"    [!] KoAct {date} 엑셀 실패: {type(exc).__name__}: {exc}")
+        xls_note = f"{type(exc).__name__}: {exc}"
+        print(f"    [!] KoAct {date} 엑셀 실패: {xls_note}")
 
     # 예비 경로: JSON API (오늘치만 유효)
     try:
-        j = s.get(SAMSUNG_API.format(fid=fid), timeout=TIMEOUT).json()
+        jr = s.get(SAMSUNG_API.format(fid=fid), timeout=TIMEOUT)
+        if jr.status_code != 200:
+            note = _block_note(jr)
+            print(f"    [!] KoAct {date} JSON {note or f'HTTP {jr.status_code}'}")
+            return pd.DataFrame()
+        try:
+            j = jr.json()
+        except ValueError:
+            # 403 차단 페이지를 JSON 으로 읽다가 나던 JSONDecodeError 를 사유로 바꾼다
+            note = _block_note(jr) or "JSON 아님(HTML 응답)"
+            print(f"    [!] KoAct {date} JSON {note}")
+            return pd.DataFrame()
         pdf = j.get("pdf") or {}
         if str(pdf.get("gijunYMD") or "") != date:
             return pd.DataFrame()
@@ -394,7 +431,8 @@ def fetch_samsung(params: dict, date: str) -> pd.DataFrame:
             print(f"    (KoAct {date}: JSON 예비 경로, {len(df)}종목)")
         return df
     except Exception as exc:
-        print(f"    [!] KoAct {date} JSON 실패: {type(exc).__name__}: {exc}")
+        print(f"    [!] KoAct {date} JSON 실패: {type(exc).__name__}: {exc}"
+              + (f" (엑셀도 {xls_note})" if xls_note else ""))
         return pd.DataFrame()
 
 
