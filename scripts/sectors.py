@@ -68,7 +68,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "MURATA", "삼성전기", "LG이노텍", "SYNOPSYS", "CADENCE", "SUZHOU DONGSHAN",
         "피에스케이", "미코", "테스", "가온칩스", "티에스이", "고영", "AXT",
         "DISCO", "ASMPT", "KEYENCE", "TOKYO ELECTRON", "SCREEN HOLDINGS", "KOKUSAI",
-        "KING YUAN",
+        "KING YUAN", "원익홀딩스", "WONIK",
     )),
     ("네트워크·광통신", (
         "ARISTA", "CIENA", "COHERENT", "LUMENTUM", "APPLIED OPTOELECTRONICS",
@@ -94,6 +94,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "SALESFORCE", "ATLASSIAN", "CLOUDFLARE", "AKAMAI", "FASTLY", "OKTA",
         "CROWDSTRIKE", "PALO ALTO", "FORTINET", "SAP", "INTERNATIONAL BUSINESS",
         "SAMSARA", "TEMPUS", "ACCENTURE", "MINIMAX", "Z AI", "KNOWLEDGE ATLAS",
+        "ANTHROPIC",
         "삼성에스디에스", "현대오토에버", "ADOBE", "ELASTIC", "UNITY", "MONDAY",
         "ZSCALER", "GITLAB", "TWILIO", "WORKDAY", "PEGASYSTEMS", "HUBSPOT",
         "SPLUNK", "CONFLUENT",
@@ -109,6 +110,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "TESLA", "UBTECH", "SERVE ROBOTICS", "INTUITIVE SURGICAL", "AEROVIRONMENT",
         "ONDAS", "로보티즈", "레인보우로보틱스", "에스피지", "하이젠알앤엠", "스피어",
         "현대모비스", "현대차", "ROPER", "DEERE", "HORIZON ROBOTICS", "FANUC",
+        "한라캐스트", "HALLACAST",
         "YASKAWA", "KUKA", "SYMBOTIC", "ROCKWELL AUTOMATION",
     )),
     ("우주·방산", (
@@ -131,7 +133,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "CAMECO", "CENTRUS", "URANIUM", "ENERGY FUELS", "VICOR", "SHOALS",
         "GANFENG", "MP MATERIALS", "WEICHAI", "두산에너빌리티", "HD현대일렉트릭",
         "LS ELECTRIC", "효성중공업", "SNT에너지", "비에이치아이", "삼성SDI",
-        "비나텍", "RF머트리얼즈", "SCHNEIDER ELECTRIC", "HITACHI", "NEXTERA",
+        "비나텍", "나노신소재", "RF머트리얼즈", "SCHNEIDER ELECTRIC", "HITACHI", "NEXTERA",
         "NEXTPOWER", "BAKER HUGHES", "ABB LTD", "LEGRAND", "DUKE ENERGY",
         "DOMINION ENERGY", "NEXANS", "SIEMENS",
     )),
