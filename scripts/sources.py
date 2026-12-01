@@ -11,8 +11,13 @@
 
 from __future__ import annotations
 
+import base64
 import io
+import json
+import os
 import re
+import urllib.error
+import urllib.request
 
 import pandas as pd
 import requests
@@ -22,6 +27,12 @@ from config import CSV_COLUMNS
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 TIMEOUT = 30
+
+# 한국 IP 릴레이 (scripts/lambda_relay.py 를 서울 리전 Lambda 에 배포한 것).
+# 값이 비어 있으면 이 기능은 꺼진 상태로, 예전과 똑같이 직접 호출한다.
+KR_RELAY_URL = os.environ.get("KR_RELAY_URL", "").strip()
+KR_RELAY_TOKEN = os.environ.get("KR_RELAY_TOKEN", "").strip()
+KR_RELAY_TIMEOUT = 90
 
 
 def _session() -> requests.Session:
@@ -166,6 +177,68 @@ def _from_tabular(content: bytes, label: str) -> pd.DataFrame:
 
 
 # ──────────────────────────────────────────────────────────────
+# 한국 IP 릴레이 (AWS 서울 리전 Lambda)
+# ──────────────────────────────────────────────────────────────
+# GitHub Actions 러너는 해외 IP 라서 미래에셋·삼성액티브가 403 으로 막는다.
+# KR_RELAY_URL 이 설정되어 있으면 먼저 Lambda 에 한국 IP 로 대신 받아달라고 하고,
+# 실패하면 아래 기존 직접 호출 경로로 내려간다(한국 IP 로컬 실행에서도 그대로 동작).
+
+
+def relay_enabled() -> bool:
+    return bool(KR_RELAY_URL)
+
+
+def _relay_call(payload: dict) -> dict | None:
+    """릴레이에 한 건 요청한다. 실패하면 None 을 돌려주고 호출한 쪽이 fallback 한다."""
+    if not KR_RELAY_URL:
+        return None                       # 주소가 없으면 곧바로 직접 호출 경로로
+    target = payload.get("target")
+    headers = {"Content-Type": "application/json",
+               "User-Agent": "ETF-Dashboard-relay-client/1.0"}
+    if KR_RELAY_TOKEN:
+        headers["x-relay-token"] = KR_RELAY_TOKEN
+    req = urllib.request.Request(
+        KR_RELAY_URL, data=json.dumps(payload).encode("utf-8"),
+        headers=headers, method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=KR_RELAY_TIMEOUT) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as exc:      # 본문에 진단 사유가 담겨 온다
+        try:
+            raw = exc.read()
+        except Exception:
+            raw = b""
+        print(f"    [!] 한국 릴레이 {target} HTTP {exc.code}: "
+              f"{(raw or b'')[:300].decode('utf-8', 'replace')}")
+        return None
+    except Exception as exc:
+        print(f"    [!] 한국 릴레이 {target} 호출 실패: {type(exc).__name__}: {exc}")
+        return None
+
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+    except ValueError:
+        print(f"    [!] 한국 릴레이 {target} 응답이 JSON 아님: {raw[:200]!r}")
+        return None
+
+    # Lambda 를 Function URL 로 직접 부르면 봉투(statusCode/body)째로 올 수 있다
+    if isinstance(data, dict) and "statusCode" in data and "body" in data:
+        inner = data["body"]
+        try:
+            data = json.loads(inner) if isinstance(inner, (str, bytes)) else inner
+        except ValueError:
+            print(f"    [!] 한국 릴레이 {target} 봉투 안쪽이 JSON 아님: {str(inner)[:200]}")
+            return None
+
+    if not isinstance(data, dict) or not data.get("ok"):
+        detail = data.get("error") if isinstance(data, dict) else data
+        print(f"    [!] 한국 릴레이 {target} 실패: {str(detail)[:300]}")
+        return None
+    return data
+
+
+# ──────────────────────────────────────────────────────────────
 # 미래에셋 (TIGER)
 # ──────────────────────────────────────────────────────────────
 MIRAE_URL = ("https://investments.miraeasset.com/tigeretf/ko/product/chart/"
@@ -299,9 +372,41 @@ def _diagnose_mirae(ksd_fund: str) -> None:
     print("    ────────────────────────\n")
 
 
+def _mirae_frame(data: list[dict], date: str, label: str = "TIGER") -> pd.DataFrame:
+    """미래에셋 ajax 응답(rtnData)을 공통 스키마로 바꾼다. 직접 호출·릴레이 공용."""
+    rows = [{
+        "티커": str(d.get("code") or "").strip(),
+        "구성종목명": str(d.get("memItemname") or "").strip(),
+        "계약수": _num(d.get("stockQty")),
+        "평가금액": _num(d.get("stockPrc")),
+        "비중": _num(d.get("stockRate")),
+    } for d in data]
+
+    df = _frame(rows)
+    # 요청한 날짜와 응답 기준일이 다르면(휴장일 등) 그 날짜 데이터가 없는 것으로 본다
+    if data:
+        wk = str(data[0].get("wkdate") or "").strip()
+        if wk and wk != date:
+            print(f"    [!] {label} {date}: 응답 기준일이 {wk} 라 건너뜁니다")
+            return pd.DataFrame()
+    return df
+
+
 def fetch_mirae(params: dict, date: str) -> pd.DataFrame:
     """TIGER. 응답의 code 가 ISIN 이라 종목 식별이 가장 깔끔하다."""
-    q = {"ksdFund": params["ksd_fund"], "prfPrd": "Week01",
+    ksd_fund = params["ksd_fund"]
+
+    # 1) 한국 IP 릴레이가 설정되어 있으면 먼저 시도한다 (해외 IP 403 우회)
+    if relay_enabled():
+        got = _relay_call({"target": "mirae", "ksd_fund": ksd_fund, "date": date})
+        if got is not None:
+            data = (got.get("data") or {}).get("rtnData") or []
+            df = _mirae_frame(data, date, "TIGER(릴레이)")
+            print(f"    (TIGER {date}: 한국 릴레이 경유, {len(df)}종목)")
+            return df
+        print(f"    (TIGER {date}: 릴레이 실패 → 직접 호출로 재시도)")
+
+    q = {"ksdFund": ksd_fund, "prfPrd": "Week01",
          "fixDate": date, "listCnt": "300"}
 
     resp = None
@@ -331,22 +436,7 @@ def fetch_mirae(params: dict, date: str) -> pd.DataFrame:
             r.raise_for_status()
 
     data = resp.json().get("rtnData") or []
-    rows = [{
-        "티커": str(d.get("code") or "").strip(),
-        "구성종목명": str(d.get("memItemname") or "").strip(),
-        "계약수": _num(d.get("stockQty")),
-        "평가금액": _num(d.get("stockPrc")),
-        "비중": _num(d.get("stockRate")),
-    } for d in data]
-
-    df = _frame(rows)
-    # 요청한 날짜와 응답 기준일이 다르면(휴장일 등) 그 날짜 데이터가 없는 것으로 본다
-    if data:
-        wk = str(data[0].get("wkdate") or "").strip()
-        if wk and wk != date:
-            print(f"    [!] TIGER {date}: 응답 기준일이 {wk} 라 건너뜁니다")
-            return pd.DataFrame()
-    return df
+    return _mirae_frame(data, date)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -376,6 +466,26 @@ def _block_note(resp) -> str:
     return ""
 
 
+def _samsung_json_frame(j: dict, date: str) -> pd.DataFrame:
+    """삼성액티브 JSON API 응답을 공통 스키마로. 직접 호출·릴레이 공용.
+
+    기준일이 요청한 날짜와 다르면 빈 DataFrame 을 돌려 그 날짜 데이터가 없는 것으로 본다.
+    (pdf.list 는 20개로 잘리지만 pdf.top10 은 온전하다)
+    """
+    pdf = j.get("pdf") or {}
+    if str(pdf.get("gijunYMD") or "") != date:
+        return pd.DataFrame()
+    items = pdf.get("list") or pdf.get("top10") or []
+    rows = [{
+        "티커": str(d.get("itmNo") or "").strip(),
+        "구성종목명": str(d.get("secNm") or "").strip(),
+        "계약수": _num(d.get("applyQ")),
+        "평가금액": _num(d.get("evalA")),
+        "비중": _num(d.get("ratio")),
+    } for d in items]
+    return _frame(rows)
+
+
 def fetch_samsung(params: dict, date: str) -> pd.DataFrame:
     """KoAct. 엑셀이 날짜 파라미터를 받으므로 과거·오늘 모두 엑셀로 받는다.
 
@@ -383,6 +493,29 @@ def fetch_samsung(params: dict, date: str) -> pd.DataFrame:
     (JSON 의 pdf.list 는 20개로 잘리지만 pdf.top10 은 온전하다.)
     """
     fid = params["fund_id"]
+
+    # 1) 한국 IP 릴레이가 설정되어 있으면 먼저 시도한다 (해외 IP 403 우회)
+    if relay_enabled():
+        got = _relay_call({"target": "samsung", "fund_id": fid, "date": date})
+        if got is not None:
+            df = pd.DataFrame()
+            kind = got.get("kind")
+            if kind == "excel":
+                try:
+                    raw = base64.b64decode(got.get("content_b64") or "")
+                    df = _from_tabular(raw, f"KoAct {date} 엑셀(릴레이)")
+                except Exception as exc:
+                    print(f"    [!] KoAct {date} 릴레이 엑셀 해석 실패: "
+                          f"{type(exc).__name__}: {exc}")
+            elif kind == "json":
+                df = _samsung_json_frame(got.get("data") or {}, date)
+            if not df.empty:
+                print(f"    (KoAct {date}: 한국 릴레이 경유 {kind}, {len(df)}종목)")
+                return df
+            print(f"    (KoAct {date}: 릴레이 응답에 구성종목 없음 → 직접 호출로 재시도)")
+        else:
+            print(f"    (KoAct {date}: 릴레이 실패 → 직접 호출로 재시도)")
+
     s = _session()
     s.headers["Referer"] = f"https://www.samsungactive.co.kr/etf/view.do?id={fid}"
 
@@ -415,18 +548,7 @@ def fetch_samsung(params: dict, date: str) -> pd.DataFrame:
             note = _block_note(jr) or "JSON 아님(HTML 응답)"
             print(f"    [!] KoAct {date} JSON {note}")
             return pd.DataFrame()
-        pdf = j.get("pdf") or {}
-        if str(pdf.get("gijunYMD") or "") != date:
-            return pd.DataFrame()
-        items = pdf.get("list") or pdf.get("top10") or []
-        rows = [{
-            "티커": str(d.get("itmNo") or "").strip(),
-            "구성종목명": str(d.get("secNm") or "").strip(),
-            "계약수": _num(d.get("applyQ")),
-            "평가금액": _num(d.get("evalA")),
-            "비중": _num(d.get("ratio")),
-        } for d in items]
-        df = _frame(rows)
+        df = _samsung_json_frame(j, date)
         if not df.empty:
             print(f"    (KoAct {date}: JSON 예비 경로, {len(df)}종목)")
         return df
