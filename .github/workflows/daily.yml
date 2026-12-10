@@ -45,6 +45,9 @@ jobs:
           KR_RELAY_TOKEN: ${{ secrets.KR_RELAY_TOKEN }}
         run: python scripts/collect.py --backfill "$BACKFILL"
 
+      - name: 데이터 무결성 검증
+        run: python scripts/validate.py --recent 7
+
       - name: 대시보드 생성
         run: python scripts/render.py
 
