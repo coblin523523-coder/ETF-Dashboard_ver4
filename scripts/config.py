@@ -41,12 +41,9 @@ ETFS = [
         "color": {"base": "#c44d1a", "solid": "#8f3609"},
         "source": "mirae",
         "params": {"ksd_fund": "KR7466950003"},
-        # 미래에셋은 '해외' IP만 막는다. GitHub Actions 러너는 403이지만
-        # 한국 IP에서는 fixDate 파라미터로 과거 소급까지 정상 조회된다.
-        # 전체 이력(2023-11-01~)은 한국 IP에서 받아 data/466950 에 직접 넣었다.
-        # 일일 수집 경로를 한국 IP 로 옮기기 전까지 Actions 는 최신일만 찔러본다.
-        "backfill": False,
-        "note": "미래에셋이 해외 IP를 차단 중(한국 IP는 정상) · 이력은 한국 IP에서 수집",
+        # 미래에셋은 해외 IP를 막지만, 서울 리전 Lambda 릴레이(KR_RELAY_URL)를
+        # 거치면 한국 IP로 조회돼 fixDate 과거 소급까지 정상 동작한다.
+        "backfill": True,
     },
 ]
 

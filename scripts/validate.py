@@ -232,6 +232,8 @@ def main() -> int:
     parser.add_argument("--date", help="검증할 기준일 (YYYYMMDD)")
     parser.add_argument("--ticker", help="검증할 특정 ETF 티커 (기본: 전체)")
     parser.add_argument("--all", action="store_true", help="전체 이력 검증")
+    parser.add_argument("--recent", type=int, default=0,
+                        help="ETF별 최근 N개 파일만 검증 (일일 워크플로용)")
     args = parser.parse_args()
 
     # 대상 티커 결정
@@ -260,6 +262,8 @@ def main() -> int:
             target_files = [ticker_dir / f"{args.date}.csv"]
         elif args.all:
             target_files = files
+        elif args.recent > 0:
+            target_files = files[-args.recent:]
         else:
             # 기본: 최신 1건만 검증
             target_files = [files[-1]]
