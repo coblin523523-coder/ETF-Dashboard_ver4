@@ -60,7 +60,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
     )),
     ("메모리·스토리지", (
         "SK HYNIX", "SK하이닉스", "MICRON", "KIOXIA", "SANDISK", "WESTERN DIGITAL",
-        "SEAGATE", "NETAPP", "파두", "티엘비", "SILICON MOTION",
+        "SEAGATE", "NETAPP", "PURE STORAGE", "파두", "티엘비", "SILICON MOTION",
     )),
     ("반도체 장비·소재", (
         "ASML", "APPLIED MATERIALS", "LAM RESEARCH", "KLA", "TERADYNE", "ADVANTEST",
@@ -78,7 +78,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
     ("AI 반도체", (
         "NVIDIA", "ADVANCED MICRO DEVICES", "BROADCOM", "MARVELL", "QUALCOMM",
         "ARM ", "ARM HOLDINGS", "INTEL", "TAIWAN SEMICONDUCTOR", "ASTERA",
-        "CREDO", "RAMBUS", "NAVITAS", "GLOBALFOUNDRIES", "HUA HONG", "HYGON",
+        "CREDO", "RAMBUS", "SMIC", "NAVITAS", "GLOBALFOUNDRIES", "HUA HONG", "HYGON",
         "TOWER SEMICONDUCTOR", "TEXAS INSTRUMENTS", "ANALOG DEVICES",
         "INFINEON", "GIGADEVICE", "SEMICONDUCTOR", "삼성전자",
         "MEDIATEK", "MONOLITHIC POWER", "AMBARELLA", "CAMBRICON",
