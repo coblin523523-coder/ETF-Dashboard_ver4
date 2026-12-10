@@ -41,6 +41,8 @@ jobs:
       - name: 구성종목 수집
         env:
           BACKFILL: ${{ github.event.inputs.backfill || '5' }}
+          KR_RELAY_URL: ${{ secrets.KR_RELAY_URL }}
+          KR_RELAY_TOKEN: ${{ secrets.KR_RELAY_TOKEN }}
         run: python scripts/collect.py --backfill "$BACKFILL"
 
       - name: 대시보드 생성
