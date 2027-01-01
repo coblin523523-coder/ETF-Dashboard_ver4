@@ -74,6 +74,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "ARISTA", "CIENA", "COHERENT", "LUMENTUM", "APPLIED OPTOELECTRONICS",
         "FABRINET", "CORNING", "IPG PHOTONICS", "VIAVI", "ZHONGJI", "EOPTOLINK",
         "FUJIKURA", "FURUKAWA", "대한광통신", "이수페타시스", "MACOM",
+        "CISCO SYSTEMS",
     )),
     ("AI 반도체", (
         "NVIDIA", "ADVANCED MICRO DEVICES", "BROADCOM", "MARVELL", "QUALCOMM",
@@ -93,6 +94,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "PALANTIR", "SNOWFLAKE", "MONGODB", "DATADOG", "DYNATRACE", "SERVICENOW",
         "SALESFORCE", "ATLASSIAN", "CLOUDFLARE", "AKAMAI", "FASTLY", "OKTA",
         "CROWDSTRIKE", "PALO ALTO", "FORTINET", "SAP", "INTERNATIONAL BUSINESS",
+        "INTL BUSINESS MACHINES",
         "SAMSARA", "TEMPUS", "ACCENTURE", "MINIMAX", "Z AI", "KNOWLEDGE ATLAS",
         "ANTHROPIC",
         "삼성에스디에스", "현대오토에버", "ADOBE", "ELASTIC", "UNITY", "MONDAY",
@@ -105,6 +107,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "ROBLOX", "APPLOVIN", "TRADE DESK", "NAVER", "카카오", "YANDEX",
         "APPLE", "SONY", "XIAOMI", "ECHOSTAR", "SPOTIFY", "WALMART", "COSTCO",
         "UBER", "LY CORP", "GRAB", "RECRUIT HOLDINGS",
+        "SHOPIFY", "AIRBNB", "TRIP.COM",
     )),
     ("로보틱스·자율주행", (
         "TESLA", "UBTECH", "SERVE ROBOTICS", "INTUITIVE SURGICAL", "AEROVIRONMENT",
@@ -117,6 +120,7 @@ RULES: list[tuple[str, tuple[str, ...]]] = [
         "ROCKET LAB", "FIREFLY", "PLANET LABS", "AST SPACEMOBILE",
         "INTUITIVE MACHINES", "SPACE EXPLORATION", "ELBIT", "BWX",
         "MITSUBISHI HEAVY", "HANWHA AEROSPACE", "LIG NEX1", "KAI", "LOCKHEED",
+        "TRANSDIGM",
     )),
     ("양자컴퓨팅", (
         "IONQ", "D WAVE", "RIGETTI", "XANADU", "QUANTINUUM",
